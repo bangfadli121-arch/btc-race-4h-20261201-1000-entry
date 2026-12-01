@@ -6,7 +6,7 @@ Strategy: "slow core + pace-guard rotation".
 The core is a slow trend rider. It holds up to 7 slices of $125 USDC
 ($875) and watches the 35-bar return of the close: at -50 bps or worse
 it de-risks to flat (dodging the sharp drops that dominate this market's
-drawdowns), at +25 bps or better it re-enters. Between those levels it
+drawdowns), at +12 bps or better it re-enters. Between those levels it
 stays invested and lets the drift work. Positions are built and exited
 exactly one $125 slice per bar: a whole-position dump would fill at the
 exit bar's (often local-low) open and pay full price impact against a
@@ -17,27 +17,30 @@ The eighth slice rotates, but only as fast as the trade pace demands.
 The race guardrail needs at least 20 trades on the 240-bar race window,
 and a fixed-cadence rotation pays round-trip friction (~26 bps per cycle)
 whether the trades are needed or not. So the bot counts its own fills
-against a target pace of 24 trades per 240 bars (1 per 10 bars, a 20%
+against a target pace of 22 trades per 240 bars (1 per ~11 bars, a 10%
 margin over the bar): while ahead of pace it rotates at most every 60
 bars, while behind pace every 10 bars. The rotation runs in the neutral
-band (-50..+25 bps) — in a strong uptrend the core flips already supply
+band (-50..+12 bps) — in a strong uptrend the core flips already supply
 the trades, and in a strong downtrend the core is flat — except when the
 pace is badly behind (4+ trades), when a standalone 1-slice buy/sell
 rotation runs anyway so the flow never stalls. Each rotation leg is one
 $125 slice, sold then bought back on the next bar (or bought then sold
 back while flat).
 
-Local results (proxy dev window = the sibling 4h race's frozen 24h
-window, 1,440 bars; the new competition's own dev window ships in its
-kit and was not available when this was built, so these numbers are a
-robustness check, not the final grade):
-- net PnL +$4.60, 150 trades, max drawdown 1.67%, 0 rejected orders
-- fresh 240-bar blocks (cold start, as the race does): 24-46 trades
-  per block, never below the 20-trade bar; worst block PnL -$5.40
-- neighbours in parameter space stay positive (pace 22: +$4.56,
-  derisk -45: +$3.13, pace 26: +$2.91), so the result is a plateau,
-  not a spike — except far neighbours (lookback 40: -$17.51), which
-  is why the lookback stays at 35.
+Local results (REAL kit dev window, 1,440 bars, grade-local --driver process):
+- v1 (O7: rerisk +25, pace 24): net PnL +$5.996, 144 trades, max DD 2.96%, 0 rejected
+- v2 (this revision: rerisk +12, pace 22): net PnL +$15.330, 142 trades,
+  max DD 2.54%, 0 rejected; at 2x fees still +$6.225 (v1 went -$0.571).
+  Why: +25 bps confirmation left the bot flat through the early part of
+  recoveries, and pace 24 paid for two rotation cycles the race does not
+  need. The 10-15 bps rerisk band is a plateau on this window (+14.44 /
+  +15.10 / +15.25 at 10 / 12 / 15 bps, same 2.55% DD), and pace 22 alone
+  also beats pace 24 (+$6.46 vs +$6.00), so this is two small stacked
+  improvements, not a one-parameter spike. Below +10 bps the gain
+  collapses (rerisk +5: +$5.24, DD 3.39%), so the band stays at +12.
+Proxy dev window (sibling 4h race's frozen 24h window, 1,440 bars — a
+robustness check, not the final grade): v2 scores +$1.44, 150 trades,
+max DD 2.07%, 0 rejected, min 22 trades per fresh 240-bar block.
 For comparison on the same proxy window, the fixed 23-bar rotation
 shipped in the sibling race scored +$3.53 / 156 trades / 1.77% DD,
 and a fast 18-bar rotation went negative (-$2.94): the pace guard
@@ -58,11 +61,11 @@ SYMBOL = "CBBTC"
 # Strategy constants (bps unless noted).
 LOOKBACK_BARS = 35          # bars of close history the trend return spans
 DERISK_BPS = -50            # 35-bar return at/below this -> go flat
-RERISK_BPS = 25             # 35-bar return at/above this -> go fully invested
+RERISK_BPS = 12             # 35-bar return at/above this -> go fully invested
 CORE_SLICES = 7             # core slices held when invested
 SLICE_USD = 125             # USDC per slice (a slice stays above the $100
                             # minimum sell value even after a 20% dip)
-PACE_PER_BAR = 24 / 240     # target trade pace: 24 trades per 240 bars
+PACE_PER_BAR = 22 / 240     # target trade pace: 22 trades per 240 bars
 ROT_FAST_BARS = 10          # rotation cadence while behind pace
 ROT_SLOW_BARS = 60          # rotation cadence while ahead of pace
 FLAT_SLACK = 4              # trades behind pace that also unlock rotation
